@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKU Profitability Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #F7F5F0;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE6;
+    --border: #E2DDD5;
+    --border2: #CCC8C0;
+    --text: #1A1916;
+    --text2: #6B6760;
+    --text3: #9E9B96;
+    --accent: #1A1916;
+    --accent-soft: #F0EDE6;
+    --green: #2D6A4F;
+    --green-bg: #D8F3DC;
+    --amber: #7D4E00;
+    --amber-bg: #FFF3CD;
+    --red: #9B2335;
+    --red-bg: #FDDDE6;
+    --blue: #1B4F8A;
+    --blue-bg: #DBE9FF;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  
+  /* PIN SCREEN */
+  #pin-screen {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+    flex-direction: column; gap: 0;
+  }
+  .pin-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 40px 44px; width: 360px;
+    box-shadow: var(--shadow-md); text-align: center;
+  }
+  .pin-logo { font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 28px; }
+  .pin-title { font-size: 22px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .pin-sub { font-size: 13px; color: var(--text2); margin-bottom: 32px; }
+  .pin-dots { display: flex; gap: 14px; justify-content: center; margin-bottom: 28px; }
+  .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border2); background: transparent; transition: all 0.15s; }
+  .pin-dot.filled { background: var(--text); border-color: var(--text); }
+  .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pin-btn {
+    padding: 16px; font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 400;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; color: var(--text); transition: all 0.1s;
+  }
+  .pin-btn:hover { background: var(--border); }
+  .pin-btn:active { transform: scale(0.95); }
+  .pin-btn.del { font-size: 16px; color: var(--text2); }
+  .pin-btn.empty { background: transparent; border-color: transparent; cursor: default; }
+  .pin-error { font-size: 13px; color: var(--red); margin-top: 14px; min-height: 20px; }
+
+  /* LAYOUT */
+  #app { display: none; min-height: 100vh; }
+  .topbar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 28px; height: 56px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-brand { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .brand-dot { width: 8px; height: 8px; background: var(--text); border-radius: 2px; }
+  .topbar-nav { display: flex; gap: 2px; }
+  .nav-btn {
+    padding: 6px 14px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    background: transparent; border: none; border-radius: var(--radius-sm);
+    cursor: pointer; color: var(--text2); transition: all 0.15s;
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--text); color: #fff; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .lock-btn {
+    padding: 6px 12px; font-size: 12px; font-family: 'DM Sans', sans-serif;
+    background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    cursor: pointer; color: var(--text2);
+  }
+  .lock-btn:hover { background: var(--surface2); }
+  .badge-pin { font-size: 11px; background: var(--green-bg); color: var(--green); padding: 3px 8px; border-radius: 20px; font-weight: 500; }
+
+  .main { padding: 28px; max-width: 1280px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card-header { padding: 18px 20px 0; display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .card-body { padding: 18px 20px; }
+
+  /* METRICS */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .metric-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .metric-value { font-size: 24px; font-weight: 600; color: var(--text); font-family: 'DM Mono', monospace; line-height: 1; margin-bottom: 4px; }
+  .metric-sub { font-size: 12px; color: var(--text2); }
+  .metric-trend-up { color: var(--green); font-size: 12px; font-weight: 500; }
+  .metric-trend-dn { color: var(--red); font-size: 12px; font-weight: 500; }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF8; }
+  .mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-gray { background: var(--surface2); color: var(--text2); }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; border: 1px solid transparent; }
+  .btn-primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-outline { background: transparent; color: var(--text); border-color: var(--border2); }
+  .btn-outline:hover { background: var(--surface2); }
+  .btn-danger { background: transparent; color: var(--red); border-color: var(--red-bg); }
+  .btn-danger:hover { background: var(--red-bg); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-icon { padding: 6px 8px; }
+
+  /* FORMS */
+  .form-grid { display: grid; gap: 14px; }
+  .form-grid-2 { grid-template-columns: 1fr 1fr; }
+  .form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; }
+  .form-control {
+    width: 100%; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    color: var(--text); outline: none; transition: border 0.15s;
+  }
+  .form-control:focus { border-color: var(--text); }
+  select.form-control { cursor: pointer; }
+  .form-hint { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* FILTER ROW */
+  .filter-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .filter-chip { padding: 5px 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); border-radius: 20px; background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+  .filter-chip:hover { border-color: var(--border2); color: var(--text); }
+  .filter-chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* SECTION SPACING */
+  .section-gap { margin-bottom: 24px; }
+  .row { display: flex; gap: 20px; }
+  .row .card { flex: 1; min-width: 0; }
+  .flex-end { display: flex; justify-content: flex-end; gap: 10px; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  /* CHART */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* MODAL */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 500; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+  .modal { background: var(--surface); border-radius: 14px; padding: 28px; width: 500px; max-width: 95vw; box-shadow: var(--shadow-md); transform: translateY(8px); transition: transform 0.2s; max-height: 90vh; overflow-y: auto; }
+  .modal-backdrop.open .modal { transform: translateY(0); }
+  .modal-title { font-size: 17px; font-weight: 600; margin-bottom: 20px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+  /* MARGIN BAR */
+  .mbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .mbar-label { font-size: 12px; color: var(--text); width: 140px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .mbar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+  .mbar-pct { font-size: 12px; font-weight: 600; font-family: 'DM Mono', monospace; width: 44px; text-align: right; }
+
+  /* DATE INPUT */
+  input[type=date].form-control { cursor: pointer; }
+
+  /* TOAST */
+  .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast { padding: 12px 18px; border-radius: var(--radius); font-size: 13px; font-weight: 500; box-shadow: var(--shadow-md); animation: slideUp 0.25s ease; }
+  .toast-success { background: var(--text); color: #fff; }
+  .toast-error { background: var(--red); color: #fff; }
+  @keyframes slideUp { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .row { flex-direction: column; }
+    .main { padding: 16px; }
+    .form-grid-3 { grid-template-columns: 1fr 1fr; }
+    .topbar { padding: 0 16px; }
+    .topbar-brand span { display: none; }
+  }
+  @media (max-width: 500px) {
+    .metrics-grid { grid-template-columns: 1fr; }
+    .form-grid-2 { grid-template-columns: 1fr; }
+    .form-grid-3 { grid-template-columns: 1fr; }
+    .pin-card { width: 95vw; padding: 28px 20px; }
+  }
+  .loading-state { text-align: center; padding: 40px; color: var(--text3); font-size: 13px; }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-state .empty-icon { font-size: 32px; margin-bottom: 10px; }
+  .empty-state p { font-size: 13px; }
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .tag { display: inline-block; padding: 2px 8px; background: var(--surface2); border-radius: 4px; font-size: 11px; color: var(--text2); font-weight: 500; }
+  .text-right { text-align: right; }
+  .text-mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+
+  /* STOCK */
+  .stock-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .stock-bar-track { width: 64px; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+  .stock-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s; }
+  .low-stock-banner { background: #FFF3CD; border: 1px solid #F5C842; border-radius: var(--radius); padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: flex-start; gap: 12px; }
+  .low-stock-banner-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .low-stock-banner-title { font-size: 13px; font-weight: 600; color: var(--amber); margin-bottom: 4px; }
+  .low-stock-banner-list { font-size: 12px; color: var(--text2); display: flex; flex-wrap: wrap; gap: 6px; }
+  .low-stock-chip { background: var(--amber-bg); color: var(--amber); padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .restock-modal-sku { background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- PIN SCREEN -->
+<div id="pin-screen">
+  <div class="pin-card">
+    <div class="pin-logo">SKU Dashboard</div>
+    <div class="pin-title">Masukkan PIN</div>
+    <div class="pin-sub">Akses memerlukan PIN 4 digit</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="d0"></div>
+      <div class="pin-dot" id="d1"></div>
+      <div class="pin-dot" id="d2"></div>
+      <div class="pin-dot" id="d3"></div>
+    </div>
+    <div class="pin-pad">
+      <button class="pin-btn" onclick="pinInput('1')">1</button>
+      <button class="pin-btn" onclick="pinInput('2')">2</button>
+      <button class="pin-btn" onclick="pinInput('3')">3</button>
+      <button class="pin-btn" onclick="pinInput('4')">4</button>
+      <button class="pin-btn" onclick="pinInput('5')">5</button>
+      <button class="pin-btn" onclick="pinInput('6')">6</button>
+      <button class="pin-btn" onclick="pinInput('7')">7</button>
+      <button class="pin-btn" onclick="pinInput('8')">8</button>
+      <button class="pin-btn" onclick="pinInput('9')">9</button>
+      <button class="pin-btn empty"></button>
+      <button class="pin-btn" onclick="pinInput('0')">0</button>
+      <button class="pin-btn del" onclick="pinDel()">⌫</button>
+    </div>
+    <div class="pin-error" id="pinError"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-dot"></div>
+      <span>SKU Profitability</span>
+    </div>
+    <div class="topbar-nav">
+      <button class="nav-btn active" onclick="showPage('dashboard')">Dashboard</button>
+      <button class="nav-btn" onclick="showPage('sales')">Penjualan</button>
+      <button class="nav-btn" onclick="showPage('skus')">Kelola SKU</button>
+    </div>
+    <div class="topbar-right">
+      <span class="badge-pin">● Terautentikasi</span>
+      <button class="lock-btn" onclick="lockApp()">Kunci</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="flex-between section-gap">
+        <div>
+          <h1 style="font-size:20px;font-weight:600;color:var(--text);">Dashboard</h1>
+          <p style="font-size:13px;color:var(--text2);margin-top:3px;">Profitabilitas SKU & ringkasan penjualan</p>
+        </div>
+        <div class="filter-row" id="dashFilterRow"></div>
+      </div>
+
+      <div class="metrics-grid" id="metricsGrid">
+        <div class="metric-card"><div class="metric-label">Loading...</div></div>
+      </div>
+
+      <div class="row section-gap">
+        <div class="card" style="flex:1.4;">
+          <div class="card-header">
+            <div class="card-title">Gross Margin per SKU</div>
+          </div>
+          <div class="card-body">
+            <div id="marginBars"><div class="loading-state">Memuat...</div></div>
+          </div>
+        </div>
+        <div class="card" style="flex:1;">
+          <div class="card-header">
+            <div class="card-title">Gross Profit per SKU</div>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap" style="height:280px;">
+              <canvas id="profitChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-gap">
+        <div class="card-header">
+          <div class="card-title">Trend Penjualan</div>
+          <div class="filter-row">
+            <button class="filter-chip active" id="trend7" onclick="setTrendRange(7)">7 Hari</button>
+            <button class="filter-chip" id="trend30" onclick="setTrendRange(30)">30 Hari</button>
+            <button class="filter-chip" id="trend90" onclick="setTrendRange(90)">90 Hari</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap" style="height:220px;">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">SKU Performance</div>
+          <div class="flex-end">
+            <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:0;">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Produk</th>
+                  <th>Kategori</th>
+                  <th class="text-right">Harga Jual</th>
+                  <th class="text-right">HPP</th>
+                  <th class="text-right">Gross Margin</th>
+                  <th class="text-right">Total Terjual</th>
+                  <th class="text-right">Gross Profit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="skuPerfTable">
+                <tr><td colspan="9" class="loading-state">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALES PAGE -->
+    <div class="page" id="page-sales">
+      <div class="flex-between section-gap">
+        <div>
+          <h1 style="font-size:20px;font-weight:600;color:var(--text);">Penjualan</h1>
+          <p style="font-size:13px;color:var(--text2);margin-top:3px;">Input & riwayat transaksi penjualan</p>
+        </div>
+        <button class="btn btn-primary" onclick="openSaleModal()">+ Input Penjualan</button>
+      </div>
+
+      <div class="card section-gap">
+        <div class="card-header">
+          <div class="card-title">Filter</div>
+        </div>
+        <div class="card-body">
+          <div class="form-grid form-grid-3" style="align-items:end;">
+            <div class="form-group">
+              <label>Dari Tanggal</label>
+              <input type="date" class="form-control" id="filterDateFrom">
+            </div>
+            <div class="form-group">
+              <label>Sampai Tanggal</label>
+              <input type="date" class="form-control" id="filterDateTo">
+            </div>
+            <div class="form-group">
+              <label>SKU / Kategori</label>
+              <select class="form-control" id="filterSKU">
+                <option value="">Semua SKU</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:12px;" class="flex-end">
+            <button class="btn btn-outline btn-sm" onclick="clearSalesFilter()">Reset</button>
+            <button class="btn btn-primary btn-sm" onclick="applyFilter()">Terapkan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Riwayat Transaksi</div>
+          <div class="flex-end">
+            <span id="salesCount" style="font-size:12px;color:var(--text3);"></span>
+            <button class="btn btn-outline btn-sm" onclick="exportSalesCSV()">↓ Export CSV</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:0;">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>SKU</th>
+                  <th>Produk</th>
+                  <th class="text-right">Harga Jual</th>
+                  <th class="text-right">HPP</th>
+                  <th class="text-right">Qty</th>
+                  <th class="text-right">Revenue</th>
+                  <th class="text-right">Gross Profit</th>
+                  <th class="text-right">Margin</th>
+                  <th>Catatan</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="salesTable">
+                <tr><td colspan="11" class="loading-state">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SKU MANAGEMENT PAGE -->
+    <div class="page" id="page-skus">
+      <div class="flex-between section-gap">
+        <div>
+          <h1 style="font-size:20px;font-weight:600;color:var(--text);">Kelola SKU</h1>
+          <p style="font-size:13px;color:var(--text2);margin-top:3px;">Daftar produk, stok & master data</p>
+        </div>
+        <button class="btn btn-primary" onclick="openSKUModal()">+ Tambah SKU</button>
+      </div>
+
+      <div id="lowStockBanner" style="display:none;" class="low-stock-banner">
+        <div class="low-stock-banner-icon">&#9888;&#65039;</div>
+        <div>
+          <div class="low-stock-banner-title">Stok Hampir Habis</div>
+          <div class="low-stock-banner-list" id="lowStockList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body" style="padding-top:14px;">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU ID</th>
+                  <th>Nama Produk</th>
+                  <th>Kategori</th>
+                  <th class="text-right">Harga Jual</th>
+                  <th class="text-right">HPP / COGS</th>
+                  <th class="text-right">Gross Margin</th>
+                  <th class="text-right">Gross Profit/unit</th>
+                  <th class="text-right">Stok</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="skuMgmtTable">
+                <tr><td colspan="10" class="loading-state">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main -->
+</div><!-- end app -->
+
+<!-- SALE MODAL -->
+<div class="modal-backdrop" id="saleModal">
+  <div class="modal">
+    <div class="modal-title" id="saleModalTitle">Input Penjualan</div>
+    <div class="form-grid">
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>Tanggal</label>
+          <input type="date" class="form-control" id="sDate">
+        </div>
+        <div class="form-group">
+          <label>SKU Produk</label>
+          <select class="form-control" id="sSKU" onchange="onSKUSelect()">
+            <option value="">Pilih SKU...</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" id="sPreviewWrap" style="display:none;">
+        <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;">
+          <span id="sPreviewName" style="font-weight:600;color:var(--text);"></span>
+          <span style="color:var(--text2);"> — </span>
+          <span id="sPreviewMargin" style="font-weight:600;"></span>
+          <span style="color:var(--text2);"> margin</span>
+        </div>
+      </div>
+      <div class="form-grid form-grid-3">
+        <div class="form-group">
+          <label>Harga Jual (Rp)</label>
+          <input type="number" class="form-control" id="sPrice" placeholder="Otomatis dari SKU" min="0">
+        </div>
+        <div class="form-group">
+          <label>HPP (Rp)</label>
+          <input type="number" class="form-control" id="sCOGS" placeholder="Otomatis dari SKU" min="0">
+        </div>
+        <div class="form-group">
+          <label>Qty Terjual</label>
+          <input type="number" class="form-control" id="sQty" placeholder="1" min="1" value="1">
+        </div>
+      </div>
+      <div id="sCalcPreview" style="display:none;background:var(--green-bg);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--green);font-weight:500;"></div>
+      <div class="form-group">
+        <label>Catatan (opsional)</label>
+        <input type="text" class="form-control" id="sNote" placeholder="Mis: Order online, promo, dll.">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeSaleModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveSale()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- SKU MODAL -->
+<div class="modal-backdrop" id="skuModal">
+  <div class="modal">
+    <div class="modal-title" id="skuModalTitle">Tambah SKU</div>
+    <div class="form-grid">
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>SKU ID</label>
+          <input type="text" class="form-control" id="mSKUID" placeholder="Mis: SKU-001">
+        </div>
+        <div class="form-group">
+          <label>Nama Produk</label>
+          <input type="text" class="form-control" id="mName" placeholder="Nama produk">
+        </div>
+      </div>
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>Kategori</label>
+          <input type="text" class="form-control" id="mCat" placeholder="Mis: Minuman, Snack...">
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select class="form-control" id="mStatus">
+            <option value="active">Aktif</option>
+            <option value="inactive">Non-aktif</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>Harga Jual Default (Rp)</label>
+          <input type="number" class="form-control" id="mPrice" placeholder="0" min="0" oninput="updateSKUCalc()">
+        </div>
+        <div class="form-group">
+          <label>HPP / COGS Default (Rp)</label>
+          <input type="number" class="form-control" id="mCOGS" placeholder="0" min="0" oninput="updateSKUCalc()">
+        </div>
+      </div>
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>Stok Awal</label>
+          <input type="number" class="form-control" id="mStock" placeholder="0" min="0">
+          <div class="form-hint">Jumlah unit yang tersedia saat ini</div>
+        </div>
+        <div class="form-group">
+          <label>Batas Minimum Stok</label>
+          <input type="number" class="form-control" id="mLowStock" placeholder="10" min="0">
+          <div class="form-hint">Alert muncul jika stok di bawah ini</div>
+        </div>
+      </div>
+      <div id="skuCalcPreview" style="display:none;background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--text2);"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeSKUModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveSKU()" id="saveSKUBtn">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESTOCK MODAL -->
+<div class="modal-backdrop" id="restockModal">
+  <div class="modal" style="width:420px;">
+    <div class="modal-title">Tambah Stok (Restock)</div>
+    <div id="restockSKUInfo" class="restock-modal-sku"></div>
+    <div class="form-grid" style="margin-top:16px;">
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>Jumlah Tambah Stok</label>
+          <input type="number" class="form-control" id="restockQty" placeholder="0" min="1">
+        </div>
+        <div class="form-group">
+          <label>Tanggal Restock</label>
+          <input type="date" class="form-control" id="restockDate">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Catatan (opsional)</label>
+        <input type="text" class="form-control" id="restockNote" placeholder="Mis: PO #123, supplier ABC...">
+      </div>
+      <div id="restockPreview" style="display:none;background:var(--blue-bg);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--blue);font-weight:500;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeRestockModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveRestock()">Simpan Restock</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ===================== CONFIG =====================
+const PIN = '1234';
+const STORAGE_KEY_SKUS = 'sku-prof-skus';
+const STORAGE_KEY_SALES = 'sku-prof-sales';
+const STORAGE_KEY_RESTOCK = 'sku-prof-restock';
+const LOW_STOCK_DEFAULT = 10;
+
+// ===================== STATE =====================
+let skus = [];
+let sales = [];
+let restockLog = [];
+let activePage = 'dashboard';
+let dashCatFilter = 'Semua';
+let trendRange = 7;
+let profitChartInst = null;
+let trendChartInst = null;
+let editingSKUID = null;
+let editingSaleID = null;
+let restockingSKUID = null;
+let filteredSales = null;
+
+// ===================== STORAGE (localStorage — works in any browser) =====================
+async function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SKUS);
+    skus = raw ? JSON.parse(raw) : getSampleSKUs();
+  } catch(e) { skus = getSampleSKUs(); }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SALES);
+    sales = raw ? JSON.parse(raw) : getSampleSales();
+  } catch(e) { sales = getSampleSales(); }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_RESTOCK);
+    restockLog = raw ? JSON.parse(raw) : [];
+  } catch(e) { restockLog = []; }
+}
+
+async function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY_SKUS, JSON.stringify(skus));
+    localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(sales));
+    localStorage.setItem(STORAGE_KEY_RESTOCK, JSON.stringify(restockLog));
+  } catch(e) { console.error('Storage error', e); }
+}
+
+function getSampleSKUs() {
+  return [
+    { id:'SKU-001', name:'Kopi Arabika 250gr', cat:'Minuman', price:85000, cogs:38000, status:'active', stock:45, lowStockThreshold:10 },
+    { id:'SKU-002', name:'Teh Hijau Organik', cat:'Minuman', price:45000, cogs:28000, status:'active', stock:8, lowStockThreshold:10 },
+    { id:'SKU-003', name:'Granola Bar Madu', cat:'Snack', price:35000, cogs:14000, status:'active', stock:60, lowStockThreshold:15 },
+    { id:'SKU-004', name:'Protein Shake Vanila', cat:'Suplemen', price:120000, cogs:82000, status:'active', stock:5, lowStockThreshold:10 },
+    { id:'SKU-005', name:'Muesli Original 500gr', cat:'Snack', price:68000, cogs:29000, status:'active', stock:32, lowStockThreshold:10 },
+    { id:'SKU-006', name:'Cold Brew Botol', cat:'Minuman', price:55000, cogs:41000, status:'active', stock:20, lowStockThreshold:10 },
+  ];
+}
+
+function getSampleSales() {
+  const today = new Date();
+  const d = (daysAgo) => {
+    const dt = new Date(today);
+    dt.setDate(dt.getDate() - daysAgo);
+    return dt.toISOString().split('T')[0];
+  };
+  return [
+    { id: uid(), skuId:'SKU-001', date:d(0), price:85000, cogs:38000, qty:12, note:'Online store' },
+    { id: uid(), skuId:'SKU-002', date:d(0), price:45000, cogs:28000, qty:8, note:'' },
+    { id: uid(), skuId:'SKU-003', date:d(1), price:35000, cogs:14000, qty:20, note:'Promo bundling' },
+    { id: uid(), skuId:'SKU-001', date:d(1), price:85000, cogs:38000, qty:9, note:'' },
+    { id: uid(), skuId:'SKU-005', date:d(2), price:68000, cogs:29000, qty:15, note:'' },
+    { id: uid(), skuId:'SKU-004', date:d(2), price:120000, cogs:82000, qty:6, note:'Reseller' },
+    { id: uid(), skuId:'SKU-006', date:d(3), price:55000, cogs:41000, qty:18, note:'' },
+    { id: uid(), skuId:'SKU-003', date:d(3), price:35000, cogs:14000, qty:25, note:'Event' },
+    { id: uid(), skuId:'SKU-001', date:d(4), price:85000, cogs:38000, qty:10, note:'' },
+    { id: uid(), skuId:'SKU-002', date:d(5), price:45000, cogs:28000, qty:14, note:'' },
+    { id: uid(), skuId:'SKU-005', date:d(5), price:68000, cogs:29000, qty:11, note:'' },
+    { id: uid(), skuId:'SKU-004', date:d(6), price:120000, cogs:82000, qty:4, note:'' },
+  ];
+}
+
+// ===================== PIN =====================
+let pinVal = '';
+function pinInput(d) {
+  if (pinVal.length >= 4) return;
+  pinVal += d;
+  updateDots();
+  if (pinVal.length === 4) setTimeout(checkPIN, 120);
+}
+function pinDel() {
+  pinVal = pinVal.slice(0,-1);
+  updateDots();
+  document.getElementById('pinError').textContent = '';
+}
+function updateDots() {
+  for (let i=0;i<4;i++) {
+    document.getElementById('d'+i).classList.toggle('filled', i < pinVal.length);
+  }
+}
+function checkPIN() {
+  if (pinVal === PIN) {
+    document.getElementById('pin-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    initApp();
+  } else {
+    document.getElementById('pinError').textContent = 'PIN salah. Coba lagi.';
+    pinVal = '';
+    updateDots();
+    for (let i=0;i<4;i++) document.getElementById('d'+i).classList.remove('filled');
+  }
+}
+function lockApp() {
+  pinVal = '';
+  updateDots();
+  document.getElementById('pinError').textContent = '';
+  document.getElementById('pin-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+// ===================== APP INIT =====================
+async function initApp() {
+  await loadData();
+  renderAll();
+}
+
+function renderAll() {
+  renderDashboard();
+  renderSalesTable();
+  renderSKUMgmt();
+  populateSKUSelects();
+}
+
+// ===================== PAGES =====================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.textContent.toLowerCase().includes(name === 'dashboard' ? 'dash' : name === 'sales' ? 'jual' : 'sku')) b.classList.add('active');
+  });
+  activePage = name;
+  if (name === 'sales') renderSalesTable();
+  if (name === 'skus') renderSKUMgmt();
+}
+
+// ===================== HELPERS =====================
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function fmt(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+function fmtShort(n) {
+  if (Math.abs(n) >= 1e9) return 'Rp ' + (n/1e9).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1e6) return 'Rp ' + (n/1e6).toFixed(1) + 'jt';
+  if (Math.abs(n) >= 1e3) return 'Rp ' + (n/1e3).toFixed(0) + 'rb';
+  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+}
+function pct(p,c) { return p > 0 ? ((p-c)/p*100) : 0; }
+function getBadge(m) {
+  if (m >= 50) return ['badge-green','Tinggi'];
+  if (m >= 30) return ['badge-amber','Sedang'];
+  if (m >= 0) return ['badge-red','Rendah'];
+  return ['badge-gray','Rugi'];
+}
+function today() { return new Date().toISOString().split('T')[0]; }
+function getSKU(id) { return skus.find(s => s.id === id); }
+
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+  renderDashFilters();
+  const data = getFilteredSKUData();
+  renderMetrics(data);
+  renderMarginBars(data);
+  renderProfitChart(data);
+  renderTrendChart();
+  renderSKUPerfTable(data);
+}
+
+function getFilteredSKUData() {
+  const activeSKUs = skus.filter(s => s.status === 'active');
+  const filtered = dashCatFilter === 'Semua' ? activeSKUs : activeSKUs.filter(s => s.cat === dashCatFilter);
+  return filtered.map(s => {
+    const skuSales = sales.filter(sl => sl.skuId === s.id);
+    const totalQty = skuSales.reduce((a,sl) => a + sl.qty, 0);
+    const totalRevenue = skuSales.reduce((a,sl) => a + sl.price * sl.qty, 0);
+    const totalCOGS = skuSales.reduce((a,sl) => a + sl.cogs * sl.qty, 0);
+    const grossProfit = totalRevenue - totalCOGS;
+    const margin = pct(s.price, s.cogs);
+    return { ...s, totalQty, totalRevenue, totalCOGS, grossProfit, margin };
+  });
+}
+
+function renderDashFilters() {
+  const cats = ['Semua', ...new Set(skus.map(s => s.cat))];
+  document.getElementById('dashFilterRow').innerHTML = cats.map(c =>
+    `<button class="filter-chip ${c===dashCatFilter?'active':''}" onclick="setDashFilter('${c}')">${c}</button>`
+  ).join('');
+}
+
+function setDashFilter(cat) {
+  dashCatFilter = cat;
+  renderDashboard();
+}
+
+function renderMetrics(data) {
+  const totalRev = data.reduce((a,s) => a + s.totalRevenue, 0);
+  const totalGP = data.reduce((a,s) => a + s.grossProfit, 0);
+  const avgMargin = data.length ? data.reduce((a,s) => a + s.margin, 0) / data.length : 0;
+  const totalQty = data.reduce((a,s) => a + s.totalQty, 0);
+  const best = data.length ? [...data].sort((a,b) => b.margin - a.margin)[0] : null;
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric-card">
+      <div class="metric-label">Total Revenue</div>
+      <div class="metric-value">${fmtShort(totalRev)}</div>
+      <div class="metric-sub">${totalQty.toLocaleString('id-ID')} unit terjual</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Total Gross Profit</div>
+      <div class="metric-value">${fmtShort(totalGP)}</div>
+      <div class="metric-sub">Setelah HPP</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Avg Gross Margin</div>
+      <div class="metric-value">${avgMargin.toFixed(1)}%</div>
+      <div class="metric-sub">${data.length} SKU aktif</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Best Margin</div>
+      <div class="metric-value">${best ? best.margin.toFixed(1)+'%' : '-'}</div>
+      <div class="metric-sub">${best ? best.name : '-'}</div>
+    </div>
+  `;
+}
+
+function renderMarginBars(data) {
+  if (!data.length) { document.getElementById('marginBars').innerHTML = '<div class="empty-state"><p>Belum ada data SKU</p></div>'; return; }
+  const sorted = [...data].sort((a,b) => b.margin - a.margin);
+  const max = Math.max(...sorted.map(s => s.margin), 1);
+  document.getElementById('marginBars').innerHTML = sorted.map(s => {
+    const pctW = Math.max(0, (s.margin / max * 100)).toFixed(1);
+    const color = s.margin >= 50 ? '#2D6A4F' : s.margin >= 30 ? '#7D4E00' : '#9B2335';
+    const textColor = color;
+    return `<div class="mbar-row">
+      <div class="mbar-label" title="${s.name}">${s.name}</div>
+      <div class="mbar-track"><div class="mbar-fill" style="width:${pctW}%;background:${color};"></div></div>
+      <div class="mbar-pct" style="color:${textColor};">${s.margin.toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderProfitChart(data) {
+  const sorted = [...data].sort((a,b) => b.grossProfit - a.grossProfit);
+  const labels = sorted.map(s => s.name.length > 12 ? s.name.slice(0,11)+'…' : s.name);
+  const values = sorted.map(s => s.grossProfit);
+  const colors = sorted.map(s => s.margin >= 50 ? '#2D6A4F' : s.margin >= 30 ? '#BA7517' : '#9B2335');
+  if (profitChartInst) profitChartInst.destroy();
+  const ctx = document.getElementById('profitChart').getContext('2d');
+  profitChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderRadius: 4, borderSkipped: false }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => fmtShort(ctx.raw) } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10, family: 'DM Sans' }, maxRotation: 35, autoSkip: false } },
+        y: { grid: { color: '#F0EDE6' }, ticks: { font: { size: 10, family: 'DM Mono' }, callback: v => fmtShort(v) } }
+      }
+    }
+  });
+}
+
+function renderTrendChart() {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - trendRange);
+  const days = [];
+  for (let i = trendRange - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().split('T')[0]);
+  }
+  const revenues = days.map(d => sales.filter(s => s.date === d).reduce((a,s) => a + s.price * s.qty, 0));
+  const profits = days.map(d => sales.filter(s => s.date === d).reduce((a,s) => a + (s.price - s.cogs) * s.qty, 0));
+  const labels = days.map(d => { const dt = new Date(d); return (dt.getMonth()+1)+'/'+dt.getDate(); });
+  if (trendChartInst) trendChartInst.destroy();
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  trendChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Revenue', data: revenues, borderColor: '#1A1916', backgroundColor: 'rgba(26,25,22,0.05)', tension: 0.3, pointRadius: 3, borderWidth: 2, fill: true },
+        { label: 'Gross Profit', data: profits, borderColor: '#2D6A4F', backgroundColor: 'rgba(45,106,79,0.05)', tension: 0.3, pointRadius: 3, borderWidth: 2, fill: true }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtShort(ctx.raw) } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10, family: 'DM Sans' }, maxTicksLimit: 14 } },
+        y: { grid: { color: '#F0EDE6' }, ticks: { font: { size: 10, family: 'DM Mono' }, callback: v => fmtShort(v) } }
+      }
+    }
+  });
+  // Custom legend
+  const legendHTML = `
+    <div style="display:flex;gap:16px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+      <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:3px;background:#1A1916;display:inline-block;border-radius:2px;"></span>Revenue</span>
+      <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:3px;background:#2D6A4F;display:inline-block;border-radius:2px;"></span>Gross Profit</span>
+    </div>`;
+  const legendEl = document.getElementById('trendChart').parentElement.previousElementSibling;
+}
+
+function setTrendRange(n) {
+  trendRange = n;
+  document.querySelectorAll('#trend7,#trend30,#trend90').forEach(b => b.classList.remove('active'));
+  document.getElementById('trend'+n).classList.add('active');
+  renderTrendChart();
+}
+
+function renderSKUPerfTable(data) {
+  if (!data.length) {
+    document.getElementById('skuPerfTable').innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">📦</div><p>Belum ada SKU aktif</p></div></td></tr>`;
+    return;
+  }
+  const sorted = [...data].sort((a,b) => b.margin - a.margin);
+  document.getElementById('skuPerfTable').innerHTML = sorted.map(s => {
+    const [bc, bl] = getBadge(s.margin);
+    return `<tr>
+      <td class="mono">${s.id}</td>
+      <td style="font-weight:500;">${s.name}</td>
+      <td><span class="tag">${s.cat}</span></td>
+      <td class="text-right mono">${fmt(s.price)}</td>
+      <td class="text-right mono">${fmt(s.cogs)}</td>
+      <td class="text-right"><span class="badge ${bc}">${s.margin.toFixed(1)}%</span></td>
+      <td class="text-right mono">${s.totalQty.toLocaleString('id-ID')}</td>
+      <td class="text-right mono">${fmtShort(s.grossProfit)}</td>
+      <td><span class="badge ${bc}">${bl}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== SALES =====================
+function getDisplaySales() {
+  return filteredSales !== null ? filteredSales : [...sales].sort((a,b) => b.date.localeCompare(a.date));
+}
+
+function renderSalesTable() {
+  const data = getDisplaySales();
+  document.getElementById('salesCount').textContent = data.length + ' transaksi';
+  if (!data.length) {
+    document.getElementById('salesTable').innerHTML = `<tr><td colspan="11"><div class="empty-state"><div class="empty-icon">📋</div><p>Belum ada transaksi</p></div></td></tr>`;
+    return;
+  }
+  document.getElementById('salesTable').innerHTML = data.map(s => {
+    const sku = getSKU(s.skuId);
+    const gp = (s.price - s.cogs) * s.qty;
+    const m = pct(s.price, s.cogs);
+    const [bc] = getBadge(m);
+    return `<tr>
+      <td>${s.date}</td>
+      <td class="mono">${s.skuId}</td>
+      <td style="font-weight:500;">${sku ? sku.name : s.skuId}</td>
+      <td class="text-right mono">${fmt(s.price)}</td>
+      <td class="text-right mono">${fmt(s.cogs)}</td>
+      <td class="text-right mono">${s.qty}</td>
+      <td class="text-right mono">${fmtShort(s.price * s.qty)}</td>
+      <td class="text-right mono">${fmtShort(gp)}</td>
+      <td class="text-right"><span class="badge ${bc}">${m.toFixed(1)}%</span></td>
+      <td style="font-size:12px;color:var(--text2);">${s.note || '-'}</td>
+      <td>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-outline btn-sm btn-icon" onclick="editSale('${s.id}')" title="Edit">✏</button>
+          <button class="btn btn-danger btn-sm btn-icon" onclick="deleteSale('${s.id}')" title="Hapus">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function applyFilter() {
+  const from = document.getElementById('filterDateFrom').value;
+  const to = document.getElementById('filterDateTo').value;
+  const skuF = document.getElementById('filterSKU').value;
+  filteredSales = [...sales].filter(s => {
+    if (from && s.date < from) return false;
+    if (to && s.date > to) return false;
+    if (skuF && s.skuId !== skuF) return false;
+    return true;
+  }).sort((a,b) => b.date.localeCompare(a.date));
+  renderSalesTable();
+}
+
+function clearSalesFilter() {
+  document.getElementById('filterDateFrom').value = '';
+  document.getElementById('filterDateTo').value = '';
+  document.getElementById('filterSKU').value = '';
+  filteredSales = null;
+  renderSalesTable();
+}
+
+function openSaleModal(id) {
+  editingSaleID = id || null;
+  document.getElementById('saleModalTitle').textContent = id ? 'Edit Penjualan' : 'Input Penjualan';
+  if (id) {
+    const s = sales.find(x => x.id === id);
+    if (s) {
+      document.getElementById('sDate').value = s.date;
+      document.getElementById('sSKU').value = s.skuId;
+      document.getElementById('sPrice').value = s.price;
+      document.getElementById('sCOGS').value = s.cogs;
+      document.getElementById('sQty').value = s.qty;
+      document.getElementById('sNote').value = s.note || '';
+      onSKUSelect();
+    }
+  } else {
+    document.getElementById('sDate').value = today();
+    document.getElementById('sSKU').value = '';
+    document.getElementById('sPrice').value = '';
+    document.getElementById('sCOGS').value = '';
+    document.getElementById('sQty').value = 1;
+    document.getElementById('sNote').value = '';
+    document.getElementById('sPreviewWrap').style.display = 'none';
+    document.getElementById('sCalcPreview').style.display = 'none';
+  }
+  document.getElementById('saleModal').classList.add('open');
+}
+
+function closeSaleModal() {
+  document.getElementById('saleModal').classList.remove('open');
+  editingSaleID = null;
+}
+
+function onSKUSelect() {
+  const skuId = document.getElementById('sSKU').value;
+  const sku = getSKU(skuId);
+  if (sku) {
+    if (!editingSaleID) {
+      document.getElementById('sPrice').value = sku.price;
+      document.getElementById('sCOGS').value = sku.cogs;
+    }
+    const m = pct(sku.price, sku.cogs);
+    const stock = sku.stock || 0;
+    const threshold = sku.lowStockThreshold || LOW_STOCK_DEFAULT;
+    const stockColor = stock === 0 ? 'var(--red)' : stock <= threshold ? 'var(--amber)' : 'var(--green)';
+    document.getElementById('sPreviewName').textContent = sku.name;
+    document.getElementById('sPreviewMargin').textContent = m.toFixed(1)+'%';
+    document.getElementById('sPreviewWrap').style.display = 'block';
+    document.getElementById('sPreviewWrap').querySelector('div').innerHTML =
+      `<span style="font-weight:600;color:var(--text);">${sku.name}</span>` +
+      ` <span style="color:var(--text2);">— margin </span><span style="font-weight:600;">${m.toFixed(1)}%</span>` +
+      ` &nbsp;|&nbsp; Stok: <span style="font-weight:600;color:${stockColor};">${stock} unit</span>`;
+    updateSaleCalc();
+  } else {
+    document.getElementById('sPreviewWrap').style.display = 'none';
+    document.getElementById('sCalcPreview').style.display = 'none';
+  }
+}
+
+function updateSaleCalc() {
+  const price = parseFloat(document.getElementById('sPrice').value) || 0;
+  const cogs = parseFloat(document.getElementById('sCOGS').value) || 0;
+  const qty = parseInt(document.getElementById('sQty').value) || 0;
+  if (price && qty) {
+    const gp = (price - cogs) * qty;
+    const m = pct(price, cogs);
+    const el = document.getElementById('sCalcPreview');
+    el.style.display = 'block';
+    el.style.background = m >= 30 ? 'var(--green-bg)' : 'var(--amber-bg)';
+    el.style.color = m >= 30 ? 'var(--green)' : 'var(--amber)';
+    el.textContent = `Gross Profit: ${fmtShort(gp)} | Margin: ${m.toFixed(1)}% | Revenue: ${fmtShort(price * qty)}`;
+  }
+}
+
+document.getElementById('sPrice').addEventListener('input', updateSaleCalc);
+document.getElementById('sCOGS').addEventListener('input', updateSaleCalc);
+document.getElementById('sQty').addEventListener('input', updateSaleCalc);
+
+async function saveSale() {
+  const skuId = document.getElementById('sSKU').value;
+  const date = document.getElementById('sDate').value;
+  const price = parseFloat(document.getElementById('sPrice').value);
+  const cogs = parseFloat(document.getElementById('sCOGS').value);
+  const qty = parseInt(document.getElementById('sQty').value);
+  const note = document.getElementById('sNote').value.trim();
+  if (!skuId || !date || isNaN(price) || isNaN(cogs) || isNaN(qty) || qty < 1) {
+    toast('Lengkapi semua field yang diperlukan', 'error'); return;
+  }
+  const skuIdx = skus.findIndex(s => s.id === skuId);
+  const sku = skus[skuIdx];
+  if (editingSaleID) {
+    // Restore old qty to stock before re-deducting
+    const oldSale = sales.find(s => s.id === editingSaleID);
+    if (oldSale && oldSale.skuId === skuId && skuIdx > -1) {
+      skus[skuIdx].stock = (skus[skuIdx].stock || 0) + oldSale.qty;
+    }
+    const idx = sales.findIndex(s => s.id === editingSaleID);
+    if (idx > -1) sales[idx] = { ...sales[idx], skuId, date, price, cogs, qty, note };
+    // Deduct new qty
+    if (skuIdx > -1) skus[skuIdx].stock = Math.max(0, (skus[skuIdx].stock || 0) - qty);
+    toast('Transaksi berhasil diupdate');
+  } else {
+    // Warn if stock insufficient but still allow
+    if (skuIdx > -1 && (sku.stock || 0) < qty) {
+      toast(`Peringatan: Stok ${sku.name} tidak cukup (tersisa ${sku.stock || 0})`, 'error');
+      if (!confirm(`Stok hanya ${sku.stock || 0} unit, tapi kamu input ${qty} unit. Lanjutkan?`)) return;
+    }
+    sales.push({ id: uid(), skuId, date, price, cogs, qty, note });
+    // Deduct stock
+    if (skuIdx > -1) skus[skuIdx].stock = Math.max(0, (skus[skuIdx].stock || 0) - qty);
+    // Low stock toast after save
+    if (skuIdx > -1) {
+      const newStock = skus[skuIdx].stock;
+      const threshold = skus[skuIdx].lowStockThreshold || LOW_STOCK_DEFAULT;
+      if (newStock === 0) toast(`Stok ${sku.name} habis!`, 'error');
+      else if (newStock <= threshold) toast(`Peringatan: Stok ${sku.name} tinggal ${newStock} unit`, 'error');
+      else toast('Penjualan berhasil disimpan');
+    } else {
+      toast('Penjualan berhasil disimpan');
+    }
+  }
+  filteredSales = null;
+  await saveData();
+  closeSaleModal();
+  renderSalesTable();
+  renderDashboard();
+  renderSKUMgmt();
+}
+
+function editSale(id) { openSaleModal(id); }
+
+async function deleteSale(id) {
+  if (!confirm('Hapus transaksi ini?')) return;
+  const sale = sales.find(s => s.id === id);
+  if (sale) {
+    const skuIdx = skus.findIndex(s => s.id === sale.skuId);
+    if (skuIdx > -1) skus[skuIdx].stock = (skus[skuIdx].stock || 0) + sale.qty;
+  }
+  sales = sales.filter(s => s.id !== id);
+  filteredSales = null;
+  await saveData();
+  renderSalesTable();
+  renderDashboard();
+  renderSKUMgmt();
+  toast('Transaksi dihapus, stok dikembalikan');
+}
+
+// ===================== SKU MANAGEMENT =====================
+function renderSKUMgmt() {
+  // Low stock banner
+  const lowItems = skus.filter(s => s.status === 'active' && (s.stock || 0) <= (s.lowStockThreshold || LOW_STOCK_DEFAULT));
+  const banner = document.getElementById('lowStockBanner');
+  const listEl = document.getElementById('lowStockList');
+  if (lowItems.length) {
+    banner.style.display = 'flex';
+    listEl.innerHTML = lowItems.map(s =>
+      `<span class="low-stock-chip" onclick="openRestockModal('${s.id}')" style="cursor:pointer;" title="Klik untuk restock">${s.name}: ${s.stock || 0} unit</span>`
+    ).join('');
+  } else {
+    banner.style.display = 'none';
+  }
+
+  if (!skus.length) {
+    document.getElementById('skuMgmtTable').innerHTML = `<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">&#128230;</div><p>Belum ada SKU. Tambah SKU pertama kamu!</p></div></td></tr>`;
+    return;
+  }
+  document.getElementById('skuMgmtTable').innerHTML = skus.map(s => {
+    const m = pct(s.price, s.cogs);
+    const [bc, bl] = getBadge(m);
+    const gpUnit = s.price - s.cogs;
+    const stock = s.stock || 0;
+    const threshold = s.lowStockThreshold || LOW_STOCK_DEFAULT;
+    const isLow = stock <= threshold;
+    const isEmpty = stock === 0;
+    const stockPct = Math.min(100, threshold > 0 ? (stock / (threshold * 3)) * 100 : 0);
+    const stockColor = isEmpty ? '#9B2335' : isLow ? '#BA7517' : '#2D6A4F';
+    const stockBadgeClass = isEmpty ? 'badge-red' : isLow ? 'badge-amber' : 'badge-green';
+    const stockLabel = isEmpty ? 'Habis' : isLow ? 'Hampir habis' : 'Aman';
+    return `<tr>
+      <td class="mono">${s.id}</td>
+      <td style="font-weight:500;">${s.name}</td>
+      <td><span class="tag">${s.cat}</span></td>
+      <td class="text-right mono">${fmt(s.price)}</td>
+      <td class="text-right mono">${fmt(s.cogs)}</td>
+      <td class="text-right"><span class="badge ${bc}">${m.toFixed(1)}%</span></td>
+      <td class="text-right mono">${fmt(gpUnit)}</td>
+      <td class="text-right">
+        <div class="stock-bar-wrap" style="justify-content:flex-end;">
+          <div>
+            <div style="font-size:13px;font-weight:600;font-family:'DM Mono',monospace;color:${stockColor};text-align:right;">${stock.toLocaleString('id-ID')}</div>
+            <div style="font-size:10px;color:var(--text3);text-align:right;">min. ${threshold}</div>
+          </div>
+          <div class="stock-bar-track">
+            <div class="stock-bar-fill" style="width:${Math.min(100,stockPct).toFixed(0)}%;background:${stockColor};"></div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+          <span class="badge ${stockBadgeClass}" style="font-size:10px;">${stockLabel}</span>
+          <span class="badge ${s.status==='active' ? 'badge-green' : 'badge-gray'}" style="font-size:10px;">${s.status==='active'?'Aktif':'Non-aktif'}</span>
+        </div>
+      </td>
+      <td>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-outline btn-sm" onclick="openRestockModal('${s.id}')" title="Tambah Stok" style="font-size:11px;padding:4px 8px;">+ Stok</button>
+          <button class="btn btn-outline btn-sm btn-icon" onclick="openSKUModal('${s.id}')" title="Edit">&#9999;</button>
+          <button class="btn btn-danger btn-sm btn-icon" onclick="deleteSKU('${s.id}')" title="Hapus">&#10005;</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openSKUModal(id) {
+  editingSKUID = id || null;
+  document.getElementById('skuModalTitle').textContent = id ? 'Edit SKU' : 'Tambah SKU';
+  document.getElementById('saveSKUBtn').textContent = id ? 'Simpan Perubahan' : 'Simpan';
+  if (id) {
+    const s = getSKU(id);
+    document.getElementById('mSKUID').value = s.id;
+    document.getElementById('mSKUID').disabled = true;
+    document.getElementById('mName').value = s.name;
+    document.getElementById('mCat').value = s.cat;
+    document.getElementById('mPrice').value = s.price;
+    document.getElementById('mCOGS').value = s.cogs;
+    document.getElementById('mStatus').value = s.status;
+    document.getElementById('mStock').value = s.stock || 0;
+    document.getElementById('mLowStock').value = s.lowStockThreshold || LOW_STOCK_DEFAULT;
+    updateSKUCalc();
+  } else {
+    document.getElementById('mSKUID').value = '';
+    document.getElementById('mSKUID').disabled = false;
+    document.getElementById('mName').value = '';
+    document.getElementById('mCat').value = '';
+    document.getElementById('mPrice').value = '';
+    document.getElementById('mCOGS').value = '';
+    document.getElementById('mStatus').value = 'active';
+    document.getElementById('mStock').value = 0;
+    document.getElementById('mLowStock').value = LOW_STOCK_DEFAULT;
+    document.getElementById('skuCalcPreview').style.display = 'none';
+  }
+  document.getElementById('skuModal').classList.add('open');
+}
+
+function closeSKUModal() {
+  document.getElementById('skuModal').classList.remove('open');
+  editingSKUID = null;
+  document.getElementById('mSKUID').disabled = false;
+}
+
+function updateSKUCalc() {
+  const price = parseFloat(document.getElementById('mPrice').value) || 0;
+  const cogs = parseFloat(document.getElementById('mCOGS').value) || 0;
+  if (price) {
+    const m = pct(price, cogs);
+    const gp = price - cogs;
+    const el = document.getElementById('skuCalcPreview');
+    el.style.display = 'block';
+    el.textContent = `Gross Margin: ${m.toFixed(1)}%  |  Gross Profit/unit: ${fmt(gp)}`;
+  }
+}
+
+async function saveSKU() {
+  const id = document.getElementById('mSKUID').value.trim();
+  const name = document.getElementById('mName').value.trim();
+  const cat = document.getElementById('mCat').value.trim();
+  const price = parseFloat(document.getElementById('mPrice').value);
+  const cogs = parseFloat(document.getElementById('mCOGS').value);
+  const status = document.getElementById('mStatus').value;
+  const stock = parseInt(document.getElementById('mStock').value) || 0;
+  const lowStockThreshold = parseInt(document.getElementById('mLowStock').value) || LOW_STOCK_DEFAULT;
+  if (!id || !name || isNaN(price) || isNaN(cogs)) {
+    toast('Lengkapi semua field yang diperlukan', 'error'); return;
+  }
+  if (editingSKUID) {
+    const idx = skus.findIndex(s => s.id === editingSKUID);
+    if (idx > -1) skus[idx] = { id: editingSKUID, name, cat: cat||'Lainnya', price, cogs, status, stock, lowStockThreshold };
+    toast('SKU berhasil diupdate');
+  } else {
+    if (skus.find(s => s.id === id)) { toast('SKU ID sudah ada', 'error'); return; }
+    skus.push({ id, name, cat: cat||'Lainnya', price, cogs, status, stock, lowStockThreshold });
+    toast('SKU berhasil ditambahkan');
+  }
+  await saveData();
+  closeSKUModal();
+  renderSKUMgmt();
+  renderDashboard();
+  populateSKUSelects();
+}
+
+async function deleteSKU(id) {
+  if (!confirm('Hapus SKU ini? Transaksi terkait akan tetap tersimpan.')) return;
+  skus = skus.filter(s => s.id !== id);
+  await saveData();
+  renderSKUMgmt();
+  renderDashboard();
+  populateSKUSelects();
+  toast('SKU dihapus');
+}
+
+// ===================== POPULATE SELECTS =====================
+function populateSKUSelects() {
+  const activeSKUs = skus.filter(s => s.status === 'active');
+  const opts = activeSKUs.map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+  const allOpts = skus.map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+  document.getElementById('sSKU').innerHTML = '<option value="">Pilih SKU...</option>' + opts;
+  document.getElementById('filterSKU').innerHTML = '<option value="">Semua SKU</option>' + allOpts;
+}
+
+// ===================== RESTOCK =====================
+function openRestockModal(skuId) {
+  restockingSKUID = skuId;
+  const sku = getSKU(skuId);
+  if (!sku) return;
+  document.getElementById('restockSKUInfo').innerHTML =
+    `<span style="font-weight:600;">${sku.name}</span> <span style="color:var(--text2);">(${sku.id})</span>` +
+    ` &nbsp;|&nbsp; Stok saat ini: <span style="font-weight:600;color:${(sku.stock||0) <= (sku.lowStockThreshold||LOW_STOCK_DEFAULT) ? 'var(--red)' : 'var(--green)'};">${sku.stock || 0} unit</span>`;
+  document.getElementById('restockQty').value = '';
+  document.getElementById('restockDate').value = today();
+  document.getElementById('restockNote').value = '';
+  document.getElementById('restockPreview').style.display = 'none';
+  document.getElementById('restockModal').classList.add('open');
+  document.getElementById('restockQty').addEventListener('input', updateRestockPreview);
+}
+
+function updateRestockPreview() {
+  const qty = parseInt(document.getElementById('restockQty').value) || 0;
+  if (!qty || !restockingSKUID) return;
+  const sku = getSKU(restockingSKUID);
+  const newStock = (sku.stock || 0) + qty;
+  const el = document.getElementById('restockPreview');
+  el.style.display = 'block';
+  el.textContent = `Setelah restock: ${sku.stock || 0} + ${qty} = ${newStock} unit`;
+}
+
+function closeRestockModal() {
+  document.getElementById('restockModal').classList.remove('open');
+  restockingSKUID = null;
+}
+
+async function saveRestock() {
+  const qty = parseInt(document.getElementById('restockQty').value);
+  const date = document.getElementById('restockDate').value;
+  const note = document.getElementById('restockNote').value.trim();
+  if (!restockingSKUID || isNaN(qty) || qty < 1 || !date) {
+    toast('Isi jumlah stok dan tanggal restock', 'error'); return;
+  }
+  const skuIdx = skus.findIndex(s => s.id === restockingSKUID);
+  if (skuIdx === -1) return;
+  const oldStock = skus[skuIdx].stock || 0;
+  skus[skuIdx].stock = oldStock + qty;
+  restockLog.push({ id: uid(), skuId: restockingSKUID, date, qty, note, stockBefore: oldStock, stockAfter: skus[skuIdx].stock });
+  await saveData();
+  toast(`Restock berhasil! Stok ${skus[skuIdx].name}: ${oldStock} → ${skus[skuIdx].stock} unit`);
+  closeRestockModal();
+  renderSKUMgmt();
+}
+
+// ===================== EXPORT =====================
+function exportCSV() {
+  const data = getFilteredSKUData();
+  const rows = [['SKU ID','Nama Produk','Kategori','Harga Jual','HPP','Gross Margin (%)','Total Terjual','Total Revenue','Gross Profit']];
+  data.forEach(s => {
+    rows.push([s.id, s.name, s.cat, s.price, s.cogs, s.margin.toFixed(2), s.totalQty, s.totalRevenue, s.grossProfit]);
+  });
+  downloadCSV(rows, 'sku-profitability.csv');
+}
+
+function exportSalesCSV() {
+  const data = getDisplaySales();
+  const rows = [['ID','Tanggal','SKU ID','Nama Produk','Harga Jual','HPP','Qty','Revenue','Gross Profit','Gross Margin (%)','Catatan']];
+  data.forEach(s => {
+    const sku = getSKU(s.skuId);
+    const gp = (s.price - s.cogs) * s.qty;
+    const m = pct(s.price, s.cogs);
+    rows.push([s.id, s.date, s.skuId, sku ? sku.name : '', s.price, s.cogs, s.qty, s.price*s.qty, gp, m.toFixed(2), s.note||'']);
+  });
+  downloadCSV(rows, 'sales-data.csv');
+}
+
+function downloadCSV(rows, filename) {
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  toast('File CSV berhasil diunduh');
+}
+
+// Close modals on backdrop click
+document.getElementById('saleModal').addEventListener('click', e => { if (e.target === document.getElementById('saleModal')) closeSaleModal(); });
+document.getElementById('skuModal').addEventListener('click', e => { if (e.target === document.getElementById('skuModal')) closeSKUModal(); });
+document.getElementById('restockModal').addEventListener('click', e => { if (e.target === document.getElementById('restockModal')) closeRestockModal(); });
+</script>
+</body>
+</html>
